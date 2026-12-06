@@ -1,0 +1,15 @@
+import "../src/lib.wang" as cache;
+
+fn main() {
+    let c = cache.new_cache();
+    c.set("player:1", "Neko", 0);
+    io.println(c.get("player:1"));
+    c.set("token", "abc", 1);
+    time.sleep_ms(5);
+    io.println(c.get("token"));
+    c.set("short", "x", 1000);
+    io.println(c.size());
+    io.println(c.purge_expired());
+    io.println(c.hits());
+    io.println(c.misses());
+}

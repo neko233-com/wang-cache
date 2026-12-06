@@ -1,0 +1,102 @@
+// wang-cache — small TTL cache for game backends and command-line tools.
+//
+// This is in-process and process-local. It does not pretend to be Redis:
+// no eviction policy, no persistence, no cross-process locking. It is useful
+// for hot paths, config snapshots, and tests where a full Redis is overkill.
+
+pub class Cache {
+    data: Map<string, string>,
+    expires: Map<string, i64>,
+    hits: i64,
+    misses: i64,
+
+    pub fn set(key: string, value: string, ttl_ms: i64) -> void {
+        self.data.set(key, value);
+        if ttl_ms > 0 {
+            self.expires.set(key, time.now_ms() + ttl_ms);
+        } else {
+            if self.expires.has(key) {
+                let removed_deadline: i64 = self.expires.remove(key);
+            }
+        }
+    }
+
+    pub fn set_forever(key: string, value: string) -> void {
+        self.set(key, value, 0);
+    }
+
+    pub fn get(key: string) -> string {
+        if !self.data.has(key) {
+            self.misses += 1;
+            return "";
+        }
+        if self.expires.has(key) {
+            let deadline: i64 = self.expires.get(key);
+            if time.now_ms() >= deadline {
+                let removed_value: string = self.data.remove(key);
+                let removed_deadline: i64 = self.expires.remove(key);
+                self.misses += 1;
+                return "";
+            }
+        }
+        self.hits += 1;
+        return self.data.get(key);
+    }
+
+    pub fn has(key: string) -> bool {
+        return self.get(key) != "";
+    }
+
+    pub fn delete(key: string) -> bool {
+        var removed: bool = false;
+        if self.data.has(key) {
+            let removed_value: string = self.data.remove(key);
+            removed = true;
+        }
+        if self.expires.has(key) {
+            let removed_deadline: i64 = self.expires.remove(key);
+        }
+        return removed;
+    }
+
+    pub fn purge_expired() -> i64 {
+        let keys: [string] = self.expires.keys();
+        var removed: i64 = 0;
+        var i: i64 = 0;
+        while i < keys.len() {
+            let key: string = keys[i];
+            if time.now_ms() >= self.expires.get(key) {
+                if self.data.has(key) {
+                    let removed_value: string = self.data.remove(key);
+                }
+                let removed_deadline: i64 = self.expires.remove(key);
+                removed += 1;
+            }
+            i += 1;
+        }
+        return removed;
+    }
+
+    pub fn size() -> i64 {
+        return self.data.len();
+    }
+
+    pub fn hits() -> i64 {
+        return self.hits;
+    }
+
+    pub fn misses() -> i64 {
+        return self.misses;
+    }
+
+    pub fn clear() -> void {
+        self.data.clear();
+        self.expires.clear();
+        self.hits = 0;
+        self.misses = 0;
+    }
+}
+
+pub fn new_cache() -> Cache {
+    return new Cache { data: map.new(), expires: map.new(), hits: 0, misses: 0 };
+}

@@ -1,0 +1,30 @@
+import "../src/lib.wang" as cache;
+
+@test
+fn stores_and_reads_values() {
+    let c = cache.new_cache();
+    c.set("player:1", "Neko", 0);
+    assert_eq(c.get("player:1"), "Neko");
+    assert(c.has("player:1"));
+    assert_eq(c.size(), 1);
+    assert(c.delete("player:1"));
+    assert_eq(c.size(), 0);
+}
+
+@test
+fn purge_keeps_live_values() {
+    let c = cache.new_cache();
+    c.set("token", "abc", 60000);
+    assert_eq(c.purge_expired(), 0);
+    assert_eq(c.get("token"), "abc");
+}
+
+@test
+fn tracks_hits_and_misses() {
+    let c = cache.new_cache();
+    c.set("key", "value", 60000);
+    assert_eq(c.get("key"), "value");
+    assert_eq(c.get("missing"), "");
+    assert_eq(c.hits(), 1);
+    assert_eq(c.misses(), 1);
+}
