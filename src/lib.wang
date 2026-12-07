@@ -5,18 +5,18 @@
 // for hot paths, config snapshots, and tests where a full Redis is overkill.
 
 pub class Cache {
-    data: Map<string, string>,
-    expires: Map<string, i64>,
-    hits: i64,
-    misses: i64,
+    data: Map<string, string>;
+    expires: Map<string, int64>;
+    hits: int64;
+    misses: int64;
 
-    pub fn set(key: string, value: string, ttl_ms: i64) -> void {
+    pub fn set(key: string, value: string, ttl_ms: int64) -> void {
         self.data.set(key, value);
         if ttl_ms > 0 {
             self.expires.set(key, time.now_ms() + ttl_ms);
         } else {
             if self.expires.has(key) {
-                let removed_deadline: i64 = self.expires.remove(key);
+                let removed_deadline: int64 = self.expires.remove(key);
             }
         }
     }
@@ -31,10 +31,10 @@ pub class Cache {
             return "";
         }
         if self.expires.has(key) {
-            let deadline: i64 = self.expires.get(key);
+            let deadline: int64 = self.expires.get(key);
             if time.now_ms() >= deadline {
                 let removed_value: string = self.data.remove(key);
-                let removed_deadline: i64 = self.expires.remove(key);
+                let removed_deadline: int64 = self.expires.remove(key);
                 self.misses += 1;
                 return "";
             }
@@ -54,22 +54,22 @@ pub class Cache {
             removed = true;
         }
         if self.expires.has(key) {
-            let removed_deadline: i64 = self.expires.remove(key);
+            let removed_deadline: int64 = self.expires.remove(key);
         }
         return removed;
     }
 
-    pub fn purge_expired() -> i64 {
+    pub fn purge_expired() -> int64 {
         let keys: [string] = self.expires.keys();
-        var removed: i64 = 0;
-        var i: i64 = 0;
+        var removed: int64 = 0;
+        var i: int64 = 0;
         while i < keys.len() {
             let key: string = keys[i];
             if time.now_ms() >= self.expires.get(key) {
                 if self.data.has(key) {
                     let removed_value: string = self.data.remove(key);
                 }
-                let removed_deadline: i64 = self.expires.remove(key);
+                let removed_deadline: int64 = self.expires.remove(key);
                 removed += 1;
             }
             i += 1;
@@ -77,15 +77,15 @@ pub class Cache {
         return removed;
     }
 
-    pub fn size() -> i64 {
+    pub fn size() -> int64 {
         return self.data.len();
     }
 
-    pub fn hits() -> i64 {
+    pub fn hits() -> int64 {
         return self.hits;
     }
 
-    pub fn misses() -> i64 {
+    pub fn misses() -> int64 {
         return self.misses;
     }
 
