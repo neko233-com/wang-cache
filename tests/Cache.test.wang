@@ -1,0 +1,30 @@
+import "../src/lib.wang" as cache;
+
+@Test
+fn stores_and_reads_values() {
+    let c = cache.NewCache();
+    c.Set("player:1", "Neko", 0);
+    AssertEq(c.Get("player:1"), "Neko");
+    Assert(c.Has("player:1"));
+    AssertEq(c.Size(), 1);
+    Assert(c.Delete("player:1"));
+    AssertEq(c.Size(), 0);
+}
+
+@Test
+fn purge_keeps_live_values() {
+    let c = cache.NewCache();
+    c.Set("token", "abc", 60000);
+    AssertEq(c.PurgeExpired(), 0);
+    AssertEq(c.Get("token"), "abc");
+}
+
+@Test
+fn tracks_hits_and_misses() {
+    let c = cache.NewCache();
+    c.Set("key", "value", 60000);
+    AssertEq(c.Get("key"), "value");
+    AssertEq(c.Get("missing"), "");
+    AssertEq(c.Hits(), 1);
+    AssertEq(c.Misses(), 1);
+}
