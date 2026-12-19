@@ -68,3 +68,18 @@ fn touch_refreshes_ttl_and_expiry_cleans_lru_metadata() {
     c.Set("d", "4", 1000);
     Assert(c.Evictions() == ev + 1 || c.Evictions() == ev);
 }
+
+@Test
+fn expired_entries_are_reclaimed_before_live_lru_eviction() {
+    let c = cache.NewBounded(2);
+    c.SetManualNow(1000);
+    c.Set("dead", "x", 10);
+    c.SetForever("live", "y");
+    c.SetManualNow(1020);
+    c.SetForever("new", "z");
+    AssertEq(c.Evictions(), 0);
+    Assert(!c.Has("dead"));
+    Assert(c.Has("live"));
+    Assert(c.Has("new"));
+    AssertEq(c.Size(), 2);
+}

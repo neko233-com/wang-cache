@@ -13,6 +13,17 @@ pub class Cache {
     tick: int64;
     used: Map<string, int64>;
     evictions: int64;
+    manual_now: int64;
+
+    fn Now() -> int64 {
+        if (self.manual_now > 0) { return self.manual_now; }
+        return Time.NowMs();
+    }
+
+    // Deterministic clock for tests and replay; 0 switches back to wall time.
+    pub fn SetManualNow(ms: int64) -> void {
+        self.manual_now = ms;
+    }
 
     pub fn Set(key: string, value: string, ttl_ms: int64) -> void {
         if (self.limit > 0 && !self.data.Has(key)) {
@@ -24,7 +35,7 @@ pub class Cache {
         self.tick += 1;
         self.used.Set(key, self.tick);
         if (ttl_ms > 0) {
-            self.expires.Set(key, Time.NowMs() + ttl_ms);
+            self.expires.Set(key, self.Now() + ttl_ms);
         } else {
             if (self.expires.Has(key)) {
                 let removed_deadline: int64 = self.expires.Remove(key);
@@ -35,15 +46,28 @@ pub class Cache {
     fn EvictOne() -> bool {
         let keys: [string] = self.used.Keys();
         if (keys.Len() == 0) { return false; }
-        var victim: string = keys[0];
-        var best: int64 = self.used.Get(victim);
-        var i: int64 = 1;
+        let now: int64 = self.Now();
+        var victim: string = "";
+        var best: int64 = 0;
+        var have: bool = false;
+        var reclaimed: bool = false;
+        var i: int64 = 0;
         while (i < keys.Len()) {
             let k: string = keys[i];
-            let stamp: int64 = self.used.Get(k);
-            if (stamp < best) { best = stamp; victim = k; }
+            // Expired entries are reclaimed first and never counted as evictions.
+            if (self.expires.Has(k) && now >= self.expires.Get(k)) {
+                if (self.data.Has(k)) { let dv: string = self.data.Remove(k); }
+                let dd: int64 = self.expires.Remove(k);
+                let du: int64 = self.used.Remove(k);
+                reclaimed = true;
+            } else {
+                let stamp: int64 = self.used.Get(k);
+                if (!have || stamp < best) { best = stamp; victim = k; have = true; }
+            }
             i += 1;
         }
+        if (reclaimed) { return true; }
+        if (!have) { return false; }
         let removed_value: string = self.data.Remove(victim);
         if (self.expires.Has(victim)) {
             let removed_deadline: int64 = self.expires.Remove(victim);
@@ -64,7 +88,7 @@ pub class Cache {
         }
         if (self.expires.Has(key)) {
             let deadline: int64 = self.expires.Get(key);
-            if (Time.NowMs() >= deadline) {
+            if (self.Now() >= deadline) {
                 let removed_value: string = self.data.Remove(key);
                 let removed_deadline: int64 = self.expires.Remove(key);
                 if (self.used.Has(key)) {
@@ -105,7 +129,7 @@ pub class Cache {
         var i: int64 = 0;
         while (i < keys.Len()) {
             let key: string = keys[i];
-            if (Time.NowMs() >= self.expires.Get(key)) {
+            if (self.Now() >= self.expires.Get(key)) {
                 if (self.data.Has(key)) {
                     let removed_value: string = self.data.Remove(key);
                 }
@@ -135,7 +159,7 @@ pub class Cache {
     // Refreshes a live entry's TTL; returns false when absent or expired.
     pub fn Touch(key: string, ttl_ms: int64) -> bool {
         if (!self.data.Has(key)) { return false; }
-        if (self.expires.Has(key) && Time.NowMs() >= self.expires.Get(key)) {
+        if (self.expires.Has(key) && self.Now() >= self.expires.Get(key)) {
             let removed_value: string = self.data.Remove(key);
             let removed_deadline: int64 = self.expires.Remove(key);
             if (self.used.Has(key)) { let removed_used: int64 = self.used.Remove(key); }
@@ -144,7 +168,7 @@ pub class Cache {
         }
         self.tick += 1;
         self.used.Set(key, self.tick);
-        if (ttl_ms > 0) { self.expires.Set(key, Time.NowMs() + ttl_ms); }
+        if (ttl_ms > 0) { self.expires.Set(key, self.Now() + ttl_ms); }
         else if (self.expires.Has(key)) { let removed_deadline: int64 = self.expires.Remove(key); }
         return true;
     }
@@ -167,5 +191,5 @@ pub fn NewCache() -> Cache {
 }
 
 pub fn NewBounded(limit: int64) -> Cache {
-    return new Cache { data: Map.New(), expires: Map.New(), hits: 0, misses: 0, limit: limit, tick: 0, used: Map.New(), evictions: 0 };
+    return new Cache { data: Map.New(), expires: Map.New(), hits: 0, misses: 0, limit: limit, tick: 0, used: Map.New(), evictions: 0, manual_now: 0 };
 }
