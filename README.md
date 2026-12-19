@@ -33,3 +33,5 @@ fn main() {
 wang test tests/test_cache.wang -j 4
 wang run tests/smoke.wang
 ```
+
+- 2026-12-19: expanded API and VM/native tests.

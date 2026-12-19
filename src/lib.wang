@@ -67,6 +67,9 @@ pub class Cache {
             if (Time.NowMs() >= deadline) {
                 let removed_value: string = self.data.Remove(key);
                 let removed_deadline: int64 = self.expires.Remove(key);
+                if (self.used.Has(key)) {
+                    let removed_used: int64 = self.used.Remove(key);
+                }
                 self.misses += 1;
                 return "";
             }
@@ -127,6 +130,23 @@ pub class Cache {
 
     pub fn Misses() -> int64 {
         return self.misses;
+    }
+
+    // Refreshes a live entry's TTL; returns false when absent or expired.
+    pub fn Touch(key: string, ttl_ms: int64) -> bool {
+        if (!self.data.Has(key)) { return false; }
+        if (self.expires.Has(key) && Time.NowMs() >= self.expires.Get(key)) {
+            let removed_value: string = self.data.Remove(key);
+            let removed_deadline: int64 = self.expires.Remove(key);
+            if (self.used.Has(key)) { let removed_used: int64 = self.used.Remove(key); }
+            self.misses += 1;
+            return false;
+        }
+        self.tick += 1;
+        self.used.Set(key, self.tick);
+        if (ttl_ms > 0) { self.expires.Set(key, Time.NowMs() + ttl_ms); }
+        else if (self.expires.Has(key)) { let removed_deadline: int64 = self.expires.Remove(key); }
+        return true;
     }
 
     pub fn Limit() -> int64 { return self.limit; }

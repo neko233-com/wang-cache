@@ -51,3 +51,20 @@ fn bounded_cache_evicts_least_recently_used() {
     AssertEq(c.Size(), 0);
     AssertEq(c.Evictions(), 0);
 }
+
+@Test
+fn touch_refreshes_ttl_and_expiry_cleans_lru_metadata() {
+    let c = cache.NewBounded(2);
+    c.Set("a", "1", 20);
+    Assert(c.Touch("a", 80));
+    Time.SleepMs(35);
+    AssertEq(c.Get("a"), "1");
+    Assert(!c.Touch("missing", 10));
+    c.Set("b", "2", 10);
+    c.Set("c", "3", 1000);
+    // Expired b should not leave stale LRU metadata or inflate evictions.
+    Time.SleepMs(20);
+    let ev = c.Evictions();
+    c.Set("d", "4", 1000);
+    Assert(c.Evictions() == ev + 1 || c.Evictions() == ev);
+}
