@@ -2,8 +2,7 @@
 
 Small in-process TTL cache for Wang game backends, tools, and tests.
 
-This is not Redis. It has no cross-process locking, persistence, or eviction
-policy beyond explicit expiry. Use `wang-redis` when you need a shared cache.
+This is not Redis. It has no cross-process locking or persistence. `NewBounded(n)` adds deterministic LRU eviction; `NewCache()` remains unbounded. Use `wang-redis` when you need a shared cache.
 
 ## Status
 

@@ -28,3 +28,26 @@ fn tracks_hits_and_misses() {
     AssertEq(c.Hits(), 1);
     AssertEq(c.Misses(), 1);
 }
+
+@Test
+fn bounded_cache_evicts_least_recently_used() {
+    let c = cache.NewBounded(2);
+    AssertEq(c.Limit(), 2);
+    c.SetForever("a", "1");
+    c.SetForever("b", "2");
+    AssertEq(c.Get("a"), "1");
+    c.SetForever("c", "3");
+    AssertEq(c.Evictions(), 1);
+    AssertEq(c.Get("a"), "1");
+    AssertEq(c.Get("b"), "");
+    AssertEq(c.Get("c"), "3");
+    AssertEq(c.Size(), 2);
+    c.SetForever("a", "updated");
+    AssertEq(c.Size(), 2);
+    c.Delete("a");
+    AssertEq(c.Size(), 1);
+    AssertEq(c.Get("a"), "");
+    c.Clear();
+    AssertEq(c.Size(), 0);
+    AssertEq(c.Evictions(), 0);
+}

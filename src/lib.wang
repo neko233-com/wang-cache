@@ -1,17 +1,28 @@
 // wang-cache — small TTL cache for game backends and command-line tools.
 //
 // This is in-process and process-local. It does not pretend to be Redis:
-// no eviction policy, no persistence, no cross-process locking. It is useful
-// for hot paths, config snapshots, and tests where a full Redis is overkill.
+// optional bounded size with LRU eviction, no persistence, no cross-process
+// locking. It is useful for hot paths, config snapshots, and tests.
 
 pub class Cache {
     data: Map<string, string>;
     expires: Map<string, int64>;
     hits: int64;
     misses: int64;
+    limit: int64;
+    tick: int64;
+    used: Map<string, int64>;
+    evictions: int64;
 
     pub fn Set(key: string, value: string, ttl_ms: int64) -> void {
+        if (self.limit > 0 && !self.data.Has(key)) {
+            while (self.data.Len() >= self.limit) {
+                if (!self.EvictOne()) { break; }
+            }
+        }
         self.data.Set(key, value);
+        self.tick += 1;
+        self.used.Set(key, self.tick);
         if (ttl_ms > 0) {
             self.expires.Set(key, Time.NowMs() + ttl_ms);
         } else {
@@ -19,6 +30,27 @@ pub class Cache {
                 let removed_deadline: int64 = self.expires.Remove(key);
             }
         }
+    }
+
+    fn EvictOne() -> bool {
+        let keys: [string] = self.used.Keys();
+        if (keys.Len() == 0) { return false; }
+        var victim: string = keys[0];
+        var best: int64 = self.used.Get(victim);
+        var i: int64 = 1;
+        while (i < keys.Len()) {
+            let k: string = keys[i];
+            let stamp: int64 = self.used.Get(k);
+            if (stamp < best) { best = stamp; victim = k; }
+            i += 1;
+        }
+        let removed_value: string = self.data.Remove(victim);
+        if (self.expires.Has(victim)) {
+            let removed_deadline: int64 = self.expires.Remove(victim);
+        }
+        let removed_used: int64 = self.used.Remove(victim);
+        self.evictions += 1;
+        return true;
     }
 
     pub fn SetForever(key: string, value: string) -> void {
@@ -40,6 +72,8 @@ pub class Cache {
             }
         }
         self.hits += 1;
+        self.tick += 1;
+        self.used.Set(key, self.tick);
         return self.data.Get(key);
     }
 
@@ -56,6 +90,9 @@ pub class Cache {
         if (self.expires.Has(key)) {
             let removed_deadline: int64 = self.expires.Remove(key);
         }
+        if (self.used.Has(key)) {
+            let removed_used: int64 = self.used.Remove(key);
+        }
         return removed;
     }
 
@@ -70,6 +107,9 @@ pub class Cache {
                     let removed_value: string = self.data.Remove(key);
                 }
                 let removed_deadline: int64 = self.expires.Remove(key);
+                if (self.used.Has(key)) {
+                    let removed_used: int64 = self.used.Remove(key);
+                }
                 removed += 1;
             }
             i += 1;
@@ -89,14 +129,23 @@ pub class Cache {
         return self.misses;
     }
 
+    pub fn Limit() -> int64 { return self.limit; }
+    pub fn Evictions() -> int64 { return self.evictions; }
+
     pub fn Clear() -> void {
         self.data.Clear();
         self.expires.Clear();
+        self.used.Clear();
         self.hits = 0;
         self.misses = 0;
+        self.evictions = 0;
     }
 }
 
 pub fn NewCache() -> Cache {
-    return new Cache { data: Map.New(), expires: Map.New(), hits: 0, misses: 0 };
+    return NewBounded(0);
+}
+
+pub fn NewBounded(limit: int64) -> Cache {
+    return new Cache { data: Map.New(), expires: Map.New(), hits: 0, misses: 0, limit: limit, tick: 0, used: Map.New(), evictions: 0 };
 }
