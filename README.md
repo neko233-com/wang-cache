@@ -1,8 +1,10 @@
 # wang-cache
 
+English | [简体中文](README-CN.md)
+
 Small in-process TTL cache for Wang game backends, tools, and tests.
 
-This is not Redis. It has no cross-process locking or persistence. `NewBounded(n)` adds deterministic LRU（优先回收过期项且不计 eviction；支持 `SetManualNow` 手动时钟） eviction; `NewCache()` remains unbounded. Use `wang-redis` when you need a shared cache.
+This is not Redis. It has no cross-process locking or persistence. `NewBounded(n)` adds deterministic LRU eviction (expired entries are reclaimed first and do not count as evictions; supports `SetManualNow` for a manual clock); `NewCache()` remains unbounded. Use `wang-redis` when you need a shared cache.
 
 ## Status
 
