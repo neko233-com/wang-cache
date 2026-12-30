@@ -1,7 +1,7 @@
-import "../src/lib.wang" as cache;
+import "../src/Lib.wang" as Cache;
 
 fn main() {
-    let c = cache.NewCache();
+    const c = Cache.NewCache();
     c.Set("player:1", "Neko", 0);
     Io.Println(c.Get("player:1"));
     c.Set("token", "abc", 1);

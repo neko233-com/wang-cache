@@ -25,6 +25,12 @@ pub class Cache {
         self.manual_now = ms;
     }
 
+    fn Deadline(ttl_ms: int64) -> int64 {
+        const now: int64 = self.Now();
+        if (now >= 0 && ttl_ms > 9223372036854775807 - now) { return 9223372036854775807; }
+        return now + ttl_ms;
+    }
+
     pub fn Set(key: string, value: string, ttl_ms: int64) -> void {
         if (self.limit > 0 && !self.data.Has(key)) {
             while (self.data.Len() >= self.limit) {
@@ -35,44 +41,44 @@ pub class Cache {
         self.tick += 1;
         self.used.Set(key, self.tick);
         if (ttl_ms > 0) {
-            self.expires.Set(key, self.Now() + ttl_ms);
+            self.expires.Set(key, self.Deadline(ttl_ms));
         } else {
             if (self.expires.Has(key)) {
-                let removed_deadline: int64 = self.expires.Remove(key);
+                const removed_deadline: int64 = self.expires.Remove(key);
             }
         }
     }
 
     fn EvictOne() -> bool {
-        let keys: [string] = self.used.Keys();
+        const keys: [string] = self.used.Keys();
         if (keys.Len() == 0) { return false; }
-        let now: int64 = self.Now();
+        const now: int64 = self.Now();
         var victim: string = "";
         var best: int64 = 0;
         var have: bool = false;
         var reclaimed: bool = false;
         var i: int64 = 0;
         while (i < keys.Len()) {
-            let k: string = keys[i];
+            const k: string = keys[i];
             // Expired entries are reclaimed first and never counted as evictions.
             if (self.expires.Has(k) && now >= self.expires.Get(k)) {
-                if (self.data.Has(k)) { let dv: string = self.data.Remove(k); }
-                let dd: int64 = self.expires.Remove(k);
-                let du: int64 = self.used.Remove(k);
+                if (self.data.Has(k)) { const dv: string = self.data.Remove(k); }
+                const dd: int64 = self.expires.Remove(k);
+                const du: int64 = self.used.Remove(k);
                 reclaimed = true;
             } else {
-                let stamp: int64 = self.used.Get(k);
+                const stamp: int64 = self.used.Get(k);
                 if (!have || stamp < best) { best = stamp; victim = k; have = true; }
             }
             i += 1;
         }
         if (reclaimed) { return true; }
         if (!have) { return false; }
-        let removed_value: string = self.data.Remove(victim);
+        const removed_value: string = self.data.Remove(victim);
         if (self.expires.Has(victim)) {
-            let removed_deadline: int64 = self.expires.Remove(victim);
+            const removed_deadline: int64 = self.expires.Remove(victim);
         }
-        let removed_used: int64 = self.used.Remove(victim);
+        const removed_used: int64 = self.used.Remove(victim);
         self.evictions += 1;
         return true;
     }
@@ -87,12 +93,12 @@ pub class Cache {
             return "";
         }
         if (self.expires.Has(key)) {
-            let deadline: int64 = self.expires.Get(key);
+            const deadline: int64 = self.expires.Get(key);
             if (self.Now() >= deadline) {
-                let removed_value: string = self.data.Remove(key);
-                let removed_deadline: int64 = self.expires.Remove(key);
+                const removed_value: string = self.data.Remove(key);
+                const removed_deadline: int64 = self.expires.Remove(key);
                 if (self.used.Has(key)) {
-                    let removed_used: int64 = self.used.Remove(key);
+                    const removed_used: int64 = self.used.Remove(key);
                 }
                 self.misses += 1;
                 return "";
@@ -105,37 +111,38 @@ pub class Cache {
     }
 
     pub fn Has(key: string) -> bool {
-        return self.Get(key) != "";
+        self.Get(key);
+        return self.data.Has(key);
     }
 
     pub fn Delete(key: string) -> bool {
         var removed: bool = false;
         if (self.data.Has(key)) {
-            let removed_value: string = self.data.Remove(key);
+            const removed_value: string = self.data.Remove(key);
             removed = true;
         }
         if (self.expires.Has(key)) {
-            let removed_deadline: int64 = self.expires.Remove(key);
+            const removed_deadline: int64 = self.expires.Remove(key);
         }
         if (self.used.Has(key)) {
-            let removed_used: int64 = self.used.Remove(key);
+            const removed_used: int64 = self.used.Remove(key);
         }
         return removed;
     }
 
     pub fn PurgeExpired() -> int64 {
-        let keys: [string] = self.expires.Keys();
+        const keys: [string] = self.expires.Keys();
         var removed: int64 = 0;
         var i: int64 = 0;
         while (i < keys.Len()) {
-            let key: string = keys[i];
+            const key: string = keys[i];
             if (self.Now() >= self.expires.Get(key)) {
                 if (self.data.Has(key)) {
-                    let removed_value: string = self.data.Remove(key);
+                    const removed_value: string = self.data.Remove(key);
                 }
-                let removed_deadline: int64 = self.expires.Remove(key);
+                const removed_deadline: int64 = self.expires.Remove(key);
                 if (self.used.Has(key)) {
-                    let removed_used: int64 = self.used.Remove(key);
+                    const removed_used: int64 = self.used.Remove(key);
                 }
                 removed += 1;
             }
@@ -160,16 +167,16 @@ pub class Cache {
     pub fn Touch(key: string, ttl_ms: int64) -> bool {
         if (!self.data.Has(key)) { return false; }
         if (self.expires.Has(key) && self.Now() >= self.expires.Get(key)) {
-            let removed_value: string = self.data.Remove(key);
-            let removed_deadline: int64 = self.expires.Remove(key);
-            if (self.used.Has(key)) { let removed_used: int64 = self.used.Remove(key); }
+            const removed_value: string = self.data.Remove(key);
+            const removed_deadline: int64 = self.expires.Remove(key);
+            if (self.used.Has(key)) { const removed_used: int64 = self.used.Remove(key); }
             self.misses += 1;
             return false;
         }
         self.tick += 1;
         self.used.Set(key, self.tick);
-        if (ttl_ms > 0) { self.expires.Set(key, self.Now() + ttl_ms); }
-        else if (self.expires.Has(key)) { let removed_deadline: int64 = self.expires.Remove(key); }
+        if (ttl_ms > 0) { self.expires.Set(key, self.Deadline(ttl_ms)); }
+        else if (self.expires.Has(key)) { const removed_deadline: int64 = self.expires.Remove(key); }
         return true;
     }
 

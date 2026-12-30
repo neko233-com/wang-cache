@@ -8,31 +8,33 @@
 
 ## 状态
 
-`implemented`：`set`、`set_forever`、`get`、`has`、`delete`、`purge_expired`、`size`、`hits`、`misses`、`clear`。
+`implemented`：`Set`、`SetForever`、`Get`、`Has`、`Delete`、`PurgeExpired`、`Size`、`Hits`、`Misses`、`Clear`。
 
 ## 使用
 
 ```toml
 [dependencies]
-cache = { git = "https://github.com/neko233-com/wang-cache", tag = "v0.1.0" }
+Cache = { git = "https://github.com/neko233-com/wang-cache", branch = "main" }
 ```
 
 ```wang
-import cache;
+import Cache;
 
 fn main() {
-    let c = cache.new_cache();
-    c.set("player:1", "Neko", 60000);
-    io.println(c.get("player:1"));
-    io.println(c.size());
+    const c = Cache.NewCache();
+    c.Set("player:1", "Neko", 60000);
+    Io.Println(c.Get("player:1"));
+    Io.Println(c.Size());
 }
 ```
 
 ## 测试
 
 ```powershell
-wang test tests/test_cache.wang -j 4
-wang run tests/smoke.wang
+wang test tests/Cache.test.wang --strict -j1
+wang run tests/Smoke.wang
 ```
 
 - 2026-12-19：扩展 API 与 VM/native 测试。
+
+`Has` 区分空字符串值与缺失项，保留访问统计；TTL 截止时间饱和至 Int64 最大值。核验 main 实际提交并保留锁文件。
