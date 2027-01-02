@@ -20,6 +20,7 @@ Use the exact package API, not a guessed standard-library equivalent.
 `NewBounded`, `NewCache`, `SetManualNow`, `SetForever`, `Get`, `Has`
 
 - Prefer NewBounded for long-lived caches; deterministic manual clock is useful for TTL tests. Use Has to distinguish missing keys from an empty stored string; access metrics retain Get behavior. Positive TTL deadlines saturate at Int64 max rather than wrapping.
+- For presence and value together, opt into `Lookup(key)` returning `CacheLookup{Found,Value}`; exactly one ordinary `Get` access, including hit/miss, expiry cleanup and live LRU refresh. A stored empty value has `Found=true`; missing/expired has `Found=false`. Existing `Get` and `Has` semantics stay unchanged. No concurrent atomicity or persistence claim.
 
 ## Boundaries
 
@@ -32,3 +33,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Use canonical source and exact reviewed Git pins; never disable ownership to hide a diagnostic. Do not claim TLS, live service, platform or production acceptance beyond actual evidence.
 
 - Canonical migration acceptance: compiler SHA-256 f8303db48a093b74e3ba1adf12b2ecd46d1b04853b11157df075572e2818b3c2, Mac arm64 source VM, strict ownership zero, 7/7 targeted tests. Other backends not rerun in this stage.
+
+- Lookup focused verification: Wang 1.1.0, `CWANG=0`, Linux x64; strict source/test 2/2, selected Source 2/2 and Native 2/2. Shared stock toolchain remained read-only. Single-owner behavior only; no concurrent, persistence, WBC, other-platform or full-suite qualification.

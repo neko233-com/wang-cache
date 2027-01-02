@@ -1,0 +1,42 @@
+import "../src/Lib.wang" as Cache;
+
+@Test
+fn LookupDistinguishesEmptyMissingAndExactExpiryWithOneAccess() {
+    const cache = Cache.NewBounded(2);
+    cache.SetManualNow(1000);
+    cache.SetForever("empty","");
+    const present = cache.Lookup("empty");
+    Assert(present.Found); AssertEq(present.Value,"");
+    AssertEq(cache.Hits(),1); AssertEq(cache.Misses(),0);
+    const missing = cache.Lookup("missing");
+    Assert(!missing.Found); AssertEq(missing.Value,"");
+    AssertEq(cache.Hits(),1); AssertEq(cache.Misses(),1);
+    cache.Set("temporary","value",10);
+    cache.SetManualNow(1009);
+    const live = cache.Lookup("temporary");
+    Assert(live.Found); AssertEq(live.Value,"value");
+    cache.SetManualNow(1010);
+    const expired = cache.Lookup("temporary");
+    Assert(!expired.Found); AssertEq(expired.Value,"");
+    AssertEq(cache.Size(),1); AssertEq(cache.Evictions(),0);
+    AssertEq(cache.Hits(),2); AssertEq(cache.Misses(),2);
+    Assert(cache.Has("empty")); AssertEq(cache.Get("empty"),"");
+    AssertEq(cache.Hits(),4); AssertEq(cache.Misses(),2);
+}
+
+@Test
+fn LookupRefreshesOrdinaryLruAndDoesNotCountTwice() {
+    const cache = Cache.NewBounded(2);
+    cache.SetManualNow(2000);
+    cache.SetForever("a","first");
+    cache.SetForever("b","second");
+    const selected = cache.Lookup("a");
+    Assert(selected.Found); AssertEq(selected.Value,"first");
+    AssertEq(cache.Hits(),1);
+    cache.SetForever("c","third");
+    AssertEq(cache.Evictions(),1); AssertEq(cache.Size(),2);
+    Assert(!cache.Lookup("b").Found);
+    Assert(cache.Lookup("a").Found); Assert(cache.Lookup("c").Found);
+    AssertEq(cache.Hits(),3); AssertEq(cache.Misses(),1);
+    AssertEq(cache.Evictions(),1);
+}

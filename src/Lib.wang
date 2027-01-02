@@ -4,6 +4,11 @@
 // optional bounded size with LRU eviction, no persistence, no cross-process
 // locking. It is useful for hot paths, config snapshots, and tests.
 
+pub class CacheLookup {
+    readonly Found: bool;
+    readonly Value: string;
+}
+
 pub class Cache {
     data: Map<string, string>;
     expires: Map<string, int64>;
@@ -113,6 +118,12 @@ pub class Cache {
     pub fn Has(key: string) -> bool {
         self.Get(key);
         return self.data.Has(key);
+    }
+
+    // Read presence and value with exactly one ordinary Get access.
+    pub fn Lookup(key: string) -> CacheLookup {
+        const value = self.Get(key);
+        return new CacheLookup { Found: self.data.Has(key), Value: value };
     }
 
     pub fn Delete(key: string) -> bool {
